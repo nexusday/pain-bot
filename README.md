@@ -488,6 +488,25 @@ Diagnóstico: /mem, /diag y /mem limpiar (fuerza poda y GC).
   carril, el supervisor lo avisa en el log. Para más bots hace falta más RAM,
   CPU o un nodo remoto; ningún backoff puede compensar falta de hardware.
 
+# Optimización de memoria y base de datos
+
+- **Carril principal sin subbots:** si un supervisor antiguo le asigna
+  sesiones, el proceso principal las cierra antes de abrir cualquier socket y
+  pide reasignarlas. Tambien se limpian duplicados entre carriles para evitar
+  440 conflict.
+- **Heap por carga:** un carril Free con mas de 16 bots recibe mas heap
+  (hasta 1792 MB) sin inflar los carriles ligeros. Evita el OOM que tumbaba
+  20+ sockets de golpe.
+- **Caches Free reducidas:** 3000 mensajes, 30 por chat, 60 chats y 100
+  metadata por socket. El historial viejo se vuelve a pedir cuando hace falta.
+- **GC de emergencia:** si el RSS supera el heap + 160 MB, se podan 12 sockets
+  y se permite un GC aunque el GC manual este desactivado.
+- **SQLite:** lotes de 100 entidades, timeout de lock de 12 s, WAL con
+  checkpoint menos frecuente, y los fallos de flush se reintentan sin
+  unhandledRejection. El estado de los carriles no apila escrituras lentas.
+- **Diagnostico:** la tabla de carriles muestra heap, memoria externa y tamano
+  de la cache de mensajes por proceso.
+
 # Carriles y tiers
 
 - **Carriles (PAIN_LANES):** los sub-bots se reparten entre N procesos.

@@ -576,6 +576,10 @@ export function adminServersHTML(data, info, lanes = []) {
         const p99 = Number(lane.metricas?.lagP99Ms || 0)
         const cpu = Number(lane.metricas?.cpuUsoPercent || 0)
         const rss = Number(lane.memoria?.rssMB || 0)
+        const heap = Number(lane.memoria?.heapUsedMB || 0)
+        const ext = Number(lane.memoria?.externalMB || 0)
+        const cache = Number(lane.recursos?.cacheMensajes || 0)
+        const memoriaDetalle = `heap ${heap} · ext ${ext}${cache ? ` · caché ${cache}` : ''}`
         const estado = p99 > 500 ? badge('Lento', 'red') : p99 > 200 ? badge('Carga', 'amber') : badge('OK', 'green')
         const esPrincipal = lane.workerId === 'primary'
         const notaPrincipal = esPrincipal
@@ -589,7 +593,7 @@ export function adminServersHTML(data, info, lanes = []) {
           <td>${lane.connected}</td>
           <td>${p99} ms</td>
           <td>${cpu}%</td>
-          <td>${rss} MB</td>
+          <td>${rss} MB<div class="tiny muted">${memoriaDetalle}</div></td>
           <td>${estado}</td>
         </tr>`
       }).join('')

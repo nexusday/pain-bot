@@ -22,6 +22,19 @@ test('supervisor-lanes: Automático nunca devuelve el carril principal', () => {
   assert.equal(sinAuto, null, 'sin carril automático debe crearse uno, no usar el principal')
 })
 
+test('supervisor-lanes: reparte Automático en varios carriles sin llenar uno solo', () => {
+  const autoLleno = {
+    id: 4, serverId: null, primary: false,
+    sessions: Array.from({ length: 16 }, (_, i) => String(i)),
+  }
+  const autoLibre = {
+    id: 5, serverId: null, primary: false, sessions: ['a', 'b'],
+  }
+  const destino = buscarCarrilDestino([autoLleno, autoLibre], null, { maxSessionsPorCarril: 16 })
+  assert.equal(destino, autoLibre)
+  assert.equal(buscarCarrilDestino([autoLleno], null, { maxSessionsPorCarril: 16 }), null)
+})
+
 test('supervisor-lanes: un servidor numérico va a su carril, no al principal', () => {
   const principal = { id: 0, serverId: null, primary: true, sessions: [] }
   const servidor3 = { id: 2, serverId: 3, primary: false, sessions: [] }

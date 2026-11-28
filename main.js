@@ -189,6 +189,10 @@ global.db = new Low(new ArchivoSqliteCompartido(
   {
     persistConnections: true,
     singleWriter: isSingleBotProcess || dbAislada,
+    lockTimeoutMs: Math.max(
+      5_000,
+      Number.parseInt(process.env.PAIN_DB_LOCK_TIMEOUT_MS, 10) || 12_000
+    ),
     // El refresh por comando del handler queda limitado a esta frecuencia;
     // la vista se mantiene fresca con el sync de fondo cada 5s.
     refreshMinIntervalMs: Number.parseInt(process.env.PAIN_DB_REFRESH_MS, 10) || 5000,
@@ -1444,11 +1448,20 @@ async function iniciarGestorSubBots() {
   const workerId = process.env.PAIN_WORKER_ID || 'primary'
   if (workerId === 'primary') {
     if (!isSingleBotProcess && sessions.length > 0) {
+      // El carril principal NUNCA debe abrir subbots. Si el supervisor venía
+      // de una versión antigua y los asignó aquí, se cierran antes de abrir
+      // cualquier socket y se piden reasignar al carril automático.
+      const heredadas = [...sessions]
+      sessions = []
       console.warn(
-        `[primary] El carril principal recibió ${sessions.length} subbot(s), pero debe tener 0. ` +
-        'El supervisor en ejecución es antiguo o el arranque no aplicó la separación de carriles. ' +
-        'Reinicia el bot completo una vez para que el principal quede solo con el bot principal y el panel.'
+        `[primary] ${heredadas.length} subbot(s) heredados del carril principal: ` +
+        'no se abren aquí y se piden reasignar al carril automático.'
       )
+      for (const folder of heredadas) {
+        try {
+          process.send?.({ type: 'reassign-bot', phone: folder, serverId: null })
+        } catch {}
+      }
     } else if (!isSingleBotProcess) {
       console.log('[primary] Carril principal reservado: 0 subbots (solo bot principal + panel).')
     }
@@ -1527,7 +1540,12 @@ async function iniciarGestorSubBots() {
     return promise
   }
   let estadoMemoriaCache = { datos: null, at: 0 }
+  let escribiendoEstado = false
   const publishWorkerStatus = () => {
+    // Si el disco está saturado (se han visto escrituras de 17 s), no se
+    // apilan snapshots: se salta este minuto y el panel tolera 120 s.
+    if (escribiendoEstado) return
+    escribiendoEstado = true
     const inicioEstado = Date.now()
     const metricas = registrarMetricasWorkerEnseguro()
     muestrasMetricas++
@@ -1574,6 +1592,8 @@ async function iniciarGestorSubBots() {
       }
     }).catch((error) => {
       console.error('[estado] No se pudo escribir el estado:', error?.message || error)
+    }).finally(() => {
+      escribiendoEstado = false
     })
     if (msEstado > 500) {
       console.warn(`[salud] calcular estado lento: ${msEstado} ms`)
@@ -1604,8 +1624,8 @@ async function iniciarGestorSubBots() {
     if (ticksEstado % 2 === 1) {
       persistirMetricaEnseguro(workerId, __dirname)
     }
-    // Higiene de memoria cada 2 min (4 ticks de 30 s).
-    if (++ticksEstado % 4 === 0) {
+    // Higiene de memoria cada 2 min (2 ticks de 60 s).
+    if (++ticksEstado % 2 === 0) {
       import('./lib/mem-hygiene.js').then(({ higieneMemoriaProceso }) => {
         try {
           const inicioHigiene = Date.now()
