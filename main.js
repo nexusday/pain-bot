@@ -1278,6 +1278,8 @@ const MODULOS_ARRANQUE = new Set([
   'lib/supervisor-lanes.js',
   'lib/reconnect-backoff.js',
   'lib/worker-live-metrics.js',
+  'lib/premium.js',
+  'lib/menu-categories.js',
   'lib/db-sqlite.js',
   'lib/auth-store.js',
   'lib/auth-compact-pool.js',
