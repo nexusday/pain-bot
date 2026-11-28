@@ -9,6 +9,7 @@ import {
   ejecutarEnContextoBot,
   instalarContextoPremium,
   limpiarCachePremium,
+  premiumDeTelefono,
   textosMenuPremium,
 } from '../lib/premium.js'
 
@@ -221,4 +222,33 @@ test('premium runtime: el texto completo del menú manda sobre el por defecto', 
 
   fs.writeFileSync(ruta, JSON.stringify(original, null, 2))
   limpiarCachePremium()
+})
+
+test('premium runtime: ocultar comandos se aplica al instante sin reiniciar', () => {
+  limpiarCachePremium()
+  const archivo = path.join(RAIZ, 'Serbot', PREMIUM, 'config.json')
+  const original = JSON.parse(fs.readFileSync(archivo, 'utf8'))
+  try {
+    const antes = premiumDeTelefono(PREMIUM)
+    assert.deepEqual(antes.comandosOcultos, [])
+
+    const actualizado = {
+      ...original,
+      premiumEdits: {
+        ...(original.premiumEdits || {}),
+        comandosOcultos: ['code', 'info'],
+      },
+    }
+    fs.writeFileSync(archivo, JSON.stringify(actualizado, null, 2))
+    const futuro = new Date(Date.now() + 2000)
+    fs.utimesSync(archivo, futuro, futuro)
+
+    const despues = premiumDeTelefono(PREMIUM)
+    assert.deepEqual(despues.comandosOcultos, ['code', 'info'])
+  } finally {
+    fs.writeFileSync(archivo, JSON.stringify(original, null, 2))
+    const ahora = new Date()
+    fs.utimesSync(archivo, ahora, ahora)
+    limpiarCachePremium()
+  }
 })

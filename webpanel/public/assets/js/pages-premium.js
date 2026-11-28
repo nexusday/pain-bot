@@ -139,7 +139,7 @@ function formularioEdiciones(bot, plantilla = '') {
       <div class="field">
         <label class="label">Comandos ocultos de este sub-bot</label>
         <input class="input mono" name="comandosOcultos" maxlength="2000" placeholder="code, play, sticker" value="${h((ediciones.comandosOcultos || []).join(', '))}" />
-        <div class="hint">Escribe los comandos sin prefijo, separados por comas. Se ocultan del menú y de las sugerencias solo en este sub-bot. Puedes quitarlos de aquí para volver a mostrarlos.</div>
+        <div class="hint">Escribe los comandos sin prefijo, separados por comas. Se ocultan del menú enviado y de las sugerencias solo en este sub-bot. El texto de arriba sigue siendo editable; la vista previa y el menú final los quitan automáticamente. Se aplica en el siguiente mensaje, sin reiniciar.</div>
       </div>
       <div class="grid-2-tight">
         <div class="field">
